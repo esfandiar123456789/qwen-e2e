@@ -83,6 +83,7 @@ globalThis.qwenCrypto = (() => {
   const HEAD = 1, DATA = 2, END = 3, ERROR = 4;
 
   async function* frames(response, key, id) {
+    if (response.status === 404) throw new Error("Server rejected the request: wrong key or passphrase, or this device's clock is off by more than 5 minutes");
     if (response.status !== 200 || !response.body) throw new Error("Relay returned HTTP " + response.status);
     const reader = response.body.getReader();
     let buffer = "", event = null, index = 0, failed = false, ended = false;

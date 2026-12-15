@@ -1,6 +1,6 @@
 {
   "name": "Qwen",
   "display": "standalone",
-  "start_url": "./ui/",
+  "start_url": "./",
   "scope": "./"
 }

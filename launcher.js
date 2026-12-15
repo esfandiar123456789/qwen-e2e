@@ -43,8 +43,9 @@ form.addEventListener("submit", async event => {
   if (save) save.disabled = true;
   try {
     const remote = tunnelOrigin(endpoint.value);
-    const master = form.elements.format.value === "passphrase"
-      ? await keyFromPassphrase(credential.value) : credential.value;
+    const text = credential.value.trim();
+    // A 43-character base64url string is always the raw key, whichever option is selected.
+    const master = /^[A-Za-z0-9_-]{43}$/.test(text) ? text : await keyFromPassphrase(text);
     const keys = await deriveKeys(await importKey(master));
     const next = { endpoint: remote, ...keys };
     await qwenConfig.save(next);
@@ -59,19 +60,23 @@ form.addEventListener("submit", async event => {
   }
 });
 
+async function testConnection() {
+  const request = new Request(new URL("./ui/v1/models", location.href));
+  const response = await qwenSW.handleRequest(request, "/v1/models", config);
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null);
+    throw new Error(detail?.error?.message || "Server returned HTTP " + response.status);
+  }
+  const { data } = await response.json();
+  if (typeof data?.[0]?.id !== "string") throw new Error("No model ID returned.");
+  return data[0].id;
+}
+
 test.addEventListener("click", async () => {
   test.disabled = true;
   status.textContent = "Testing saved connection…";
   try {
-    const request = new Request(new URL("./ui/v1/models", location.href));
-    const response = await qwenSW.handleRequest(request, "/v1/models", config);
-    if (!response.ok) {
-      const detail = await response.json().catch(() => null);
-      throw new Error(detail?.error?.message || "Server returned HTTP " + response.status);
-    }
-    const { data } = await response.json();
-    if (typeof data?.[0]?.id !== "string") throw new Error("No model ID returned.");
-    status.textContent = "Connected to " + data[0].id;
+    status.textContent = "Connected to " + await testConnection();
   } catch (error) {
     report(error);
   } finally {
@@ -89,6 +94,12 @@ async function initialize() {
   await navigator.serviceWorker.ready;
   workerReady = true;
   updateButtons();
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (config && standalone && !new URLSearchParams(location.search).has("settings")) {
+    status.textContent = "Connecting…";
+    status.textContent = "Connected to " + await testConnection();
+    location.replace("./ui/");
+  }
 }
 
 initialize().catch(report);
