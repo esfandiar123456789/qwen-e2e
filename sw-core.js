@@ -14,7 +14,7 @@ globalThis.qwenSW = (() => {
     const path = target.pathname;
     const inScope = path.startsWith(base.pathname);
     const relative = inScope ? path.slice(base.pathname.length) : null;
-    if (inScope && (staticFiles.has(relative) || relative.startsWith("simple/"))) return null;
+    if (inScope && (staticFiles.has(relative))) return null;
     const upstream = relative === null ? path :
       relative.startsWith("ui/") ? relative.slice(2) : "/" + relative;
     return { path: upstream + target.search, blocked: upstream === "/service-worker.js" };
