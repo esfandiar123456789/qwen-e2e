@@ -13,7 +13,10 @@ self.addEventListener("fetch", event => {
   event.respondWith((async () => {
     try {
       const config = await qwenConfig.load();
-      if (config) return await qwenSW.handleRequest(event.request, route.path, config);
+      if (config) {
+        const response = await qwenSW.handleRequest(event.request, route.path, config);
+        return await qwenSW.rewriteUiResponse(event.request, self.registration.scope, response);
+      }
       if (event.request.mode !== "navigate") return new Response(null, { status: 503 });
       const launcher = self.registration.scope.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
       return new Response(

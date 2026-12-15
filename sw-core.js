@@ -97,5 +97,32 @@ globalThis.qwenSW = (() => {
     }
   }
 
-  return { routeRequest, handleRequest, failure };
+  const relayUiPolicy = `<style>
+[data-slot="input-area"] button:has(:is(svg.lucide-mic, svg.lucide-mic-off)) {
+  display: none !important;
+}
+</style>
+<script>
+window.WebSocket = class WebSocket {
+  constructor() {
+    throw new Error("WebSockets are not available through the encrypted relay");
+  }
+};
+</script>`;
+
+  async function rewriteUiResponse(request, scope, response) {
+    const url = new URL(request.url);
+    const ui = new URL("ui/", scope);
+    const mime = response.headers.get("Content-Type")?.split(";", 1)[0].trim().toLowerCase();
+    if (request.method !== "GET" || url.origin !== ui.origin ||
+        !url.pathname.startsWith(ui.pathname) || response.status !== 200 || mime !== "text/html") {
+      return response;
+    }
+
+    const html = await response.text();
+    const body = html.replace(/<head\b[^>]*>/i, head => head + "\n" + relayUiPolicy);
+    return new Response(body, { status: response.status, headers: response.headers });
+  }
+
+  return { routeRequest, handleRequest, rewriteUiResponse, failure };
 })();
