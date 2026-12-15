@@ -1,0 +1,94 @@
+import { keyFromPassphrase, importKey, deriveKeys } from "./e2e-crypto.js";
+import "./config.js";
+import "./sw-core.js";
+
+const form = document.querySelector("#settings");
+const endpoint = document.querySelector("#endpoint");
+const credential = document.querySelector("#credential");
+const credentialName = document.querySelector("#credential-name");
+const test = document.querySelector("#test");
+const chat = document.querySelector("#chat");
+const status = document.querySelector("#status");
+let config;
+let workerReady;
+
+function report(error) {
+  status.textContent = error.message;
+}
+
+function updateButtons() {
+  test.disabled = !config;
+  chat.disabled = !config || !workerReady;
+}
+
+function tunnelOrigin(text) {
+  const url = new URL(text.trim());
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".trycloudflare.com") ||
+      url.username || url.password || url.port || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error("Enter the HTTPS origin of your Cloudflare quick tunnel.");
+  }
+  return url.origin;
+}
+
+for (const radio of form.elements.format) {
+  radio.addEventListener("change", () => {
+    credential.value = "";
+    credentialName.textContent = radio.value === "key" ? "43-character base64url key" : "Passphrase";
+  });
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const save = event.submitter;
+  if (save) save.disabled = true;
+  try {
+    const remote = tunnelOrigin(endpoint.value);
+    const master = form.elements.format.value === "passphrase"
+      ? await keyFromPassphrase(credential.value) : credential.value;
+    const keys = await deriveKeys(await importKey(master));
+    const next = { endpoint: remote, ...keys };
+    await qwenConfig.save(next);
+    config = next;
+    credential.value = "";
+    status.textContent = "Connection saved.";
+  } catch (error) {
+    report(error);
+  } finally {
+    if (save) save.disabled = false;
+    updateButtons();
+  }
+});
+
+test.addEventListener("click", async () => {
+  test.disabled = true;
+  status.textContent = "Testing saved connection…";
+  try {
+    const request = new Request(new URL("./ui/v1/models", location.href));
+    const response = await qwenSW.handleRequest(request, "/v1/models", config);
+    if (!response.ok) {
+      const detail = await response.json().catch(() => null);
+      throw new Error(detail?.error?.message || "Server returned HTTP " + response.status);
+    }
+    const { data } = await response.json();
+    if (typeof data?.[0]?.id !== "string") throw new Error("No model ID returned.");
+    status.textContent = "Connected to " + data[0].id;
+  } catch (error) {
+    report(error);
+  } finally {
+    updateButtons();
+  }
+});
+
+chat.addEventListener("click", () => location.assign("./ui/"));
+
+async function initialize() {
+  config = await qwenConfig.load();
+  if (config) endpoint.value = config.endpoint;
+  updateButtons();
+  await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+  await navigator.serviceWorker.ready;
+  workerReady = true;
+  updateButtons();
+}
+
+initialize().catch(report);

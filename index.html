@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src data: blob:; worker-src 'self'; manifest-src 'self'">
+<title>Qwen connection</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+  body { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; }
+  .field { display: grid; gap: .25rem; margin-block: 1rem; }
+  input, button { font: inherit; }
+  .field input, button { padding: .45rem; }
+  fieldset { margin: 0; }
+</style>
+<h1>Qwen connection</h1>
+<p>Your encryption key stays on this device.</p>
+<form id="settings" autocomplete="off">
+  <label class="field">Tunnel endpoint
+    <input id="endpoint" type="url" placeholder="https://example.trycloudflare.com" required>
+  </label>
+  <fieldset>
+    <legend>Key format</legend>
+    <label><input type="radio" name="format" value="passphrase" checked> Passphrase</label>
+    <label><input type="radio" name="format" value="key"> Base64url key</label>
+  </fieldset>
+  <label class="field"><span id="credential-name">Passphrase</span>
+    <input id="credential" type="password" autocomplete="off" required>
+  </label>
+  <button type="submit">Save</button>
+  <button id="test" type="button" disabled>Test connection</button>
+  <button id="chat" type="button" disabled>Open chat</button>
+</form>
+<p id="status" role="status"></p>
+<script type="module" src="./launcher.js"></script>
+</html>
