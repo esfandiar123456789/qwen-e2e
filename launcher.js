@@ -89,6 +89,18 @@ chat.addEventListener("click", () => location.assign("./ui/"));
 async function initialize() {
   config = await qwenConfig.load();
   if (config) endpoint.value = config.endpoint;
+  let published;
+  try {
+    const response = await fetch("./tunnel.json", { cache: "no-store" });
+    if (response.ok) published = tunnelOrigin((await response.json()).remote);
+  } catch {}
+  if (published && published !== config?.endpoint) {
+    endpoint.value = published;
+    if (config) {
+      config = { ...config, endpoint: published };
+      await qwenConfig.save(config);
+    }
+  }
   updateButtons();
   await navigator.serviceWorker.register("./sw.js", { scope: "./" });
   await navigator.serviceWorker.ready;
